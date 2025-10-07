@@ -1,9 +1,12 @@
 package com.Sathya.RestApi.Controller;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.server.mvc.WebMvcLinkBuilder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,12 +36,50 @@ public class EmployeeController {
     @Autowired
     private EmployeeService employeeService;
 
-    @PostMapping("/saveEmployee")
-    public ResponseEntity<Employee> saveEmployee( @Valid @RequestBody Employee employee) {
+//    @PostMapping("/saveEmployee")
+//    public ResponseEntity<Employee> saveEmployee( @Valid @RequestBody Employee employee) {
+//        Employee savedEmployee = employeeService.saveEmployeeData(employee);
+//        return ResponseEntity.status(HttpStatus.CREATED)
+//                .header("", "Data saved successfully")
+//                .body(savedEmployee);
+//    }
+    
+    
+    @PostMapping
+    public ResponseEntity<EntityModel<Employee>> saveEmployee(@RequestBody @Valid Employee employee) {
+
+        //Save employee using service layer
         Employee savedEmployee = employeeService.saveEmployeeData(employee);
+
+        // Wrap saved employee in EntityModel
+        EntityModel<Employee> entityModel = EntityModel.of(savedEmployee);
+
+        // Add HATEOAS links
+        entityModel.add(WebMvcLinkBuilder.linkTo(
+            WebMvcLinkBuilder.methodOn(EmployeeController.class).getEmployeeById(savedEmployee.getId()))
+            .withSelfRel());
+
+        entityModel.add(WebMvcLinkBuilder.linkTo(
+        	    WebMvcLinkBuilder.methodOn(EmployeeController.class).getEmployee())
+        	    .withRel("allEmployees"));
+        
+        
+        entityModel.add(WebMvcLinkBuilder.linkTo(
+            WebMvcLinkBuilder.methodOn(EmployeeController.class).deleteEmployeeById(savedEmployee.getId()))
+            .withRel("delete"));
+
+        entityModel.add(WebMvcLinkBuilder.linkTo(
+            WebMvcLinkBuilder.methodOn(EmployeeController.class).updateEmployee(savedEmployee.getId(), savedEmployee))
+            .withRel("put"));
+
+        entityModel.add(WebMvcLinkBuilder.linkTo(
+            WebMvcLinkBuilder.methodOn(EmployeeController.class).updateEmployeeSpecificData(savedEmployee.getId(), new HashMap<>()))
+            .withRel("patch"));
+
+        // Return response with CREATED status and HATEOAS body
         return ResponseEntity.status(HttpStatus.CREATED)
-                .header("msg", "Data saved successfully")
-                .body(savedEmployee);
+            .header("info", "Employee saved successfully")
+            .body(entityModel);
     }
      
       @GetMapping("/getall")
